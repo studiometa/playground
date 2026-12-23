@@ -48,7 +48,8 @@ jobs:
 
   test:
     name: Test
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.58 cannot install Chromium on Ubuntu 26.04 (`ubuntu-latest`).
+    runs-on: ubuntu-24.04
     needs: [build]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
