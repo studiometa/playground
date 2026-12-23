@@ -324,7 +324,7 @@ export class PlaygroundDependenciesPlugin {
    *
    * When `pinEntry` is `false` (multi-entry builds) every chunk — entries
    * included — is emitted under its own rolldown filename. Multi-entry builds
-   * name their entries explicitly (`index.js`, `manifest.js`, …) via the
+   * name their entries explicitly (`index.js`, `manifest.entry.js`, …) via the
    * rolldown entry object, so no pinning is needed and every relative import
    * between entries and shared chunks resolves as emitted.
    *

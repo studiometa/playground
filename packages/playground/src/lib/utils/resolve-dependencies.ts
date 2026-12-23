@@ -73,7 +73,7 @@ export type DependencyConfig =
        *
        * Each key becomes an import-map specifier: `.` maps to `specifier`,
        * `./manifest` maps to `specifier/manifest`, etc. Each entry is emitted at
-       * `static/deps/<specifier>/<name>.js` (the `.` entry keeps the
+       * `static/deps/<specifier>/<subpath>.entry.js` (the `.` entry keeps the
        * `index.js` name for backward compatibility), sharing chunks emitted in
        * the same base directory.
        *
@@ -134,7 +134,8 @@ export interface ResolvedDependencyEntry {
   specifier: string;
   /**
    * tsdown/rolldown entry name. Drives the emitted filename `<name>.js`.
-   * The `.` subpath uses `index` so it keeps the `index.js` contract.
+   * The `.` subpath uses `index` so it keeps the `index.js` contract, the
+   * other subpaths use `<subpath>.entry`.
    */
   name: string;
   /** Local entry source file (relative to the consumer config, or absolute). */
@@ -473,8 +474,12 @@ export async function resolveDependencies(
         const fullSpecifier = subpath === '.' ? specifier : `${specifier}${subpath.slice(1)}`;
         // `.` keeps the historical `index` name (→ `index.js`); other subpaths
         // reuse their path as the rolldown entry name so shared-chunk relative
-        // imports resolve against the emitted layout.
-        const name = subpath === '.' ? 'index' : subpath.replace(/^\.\//, '');
+        // imports resolve against the emitted layout. The `.entry` suffix keeps
+        // a component name from becoming a filename that ad blocker filter lists
+        // match (e.g. `TrackEvent.js` and EasyPrivacy's `/trackEvent.js`).
+        // It is fixed instead of a content hash because the import map is
+        // rendered in the HTML, and cached by webpack, before the bundles exist.
+        const name = subpath === '.' ? 'index' : `${subpath.replace(/^\.\//, '')}.entry`;
         const importMapValue = `/static/deps/${specifier}/${name}.js`;
 
         importMap[fullSpecifier] = importMapValue;
