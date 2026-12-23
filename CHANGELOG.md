@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file. Each pull r
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.4.6 - 2026-12-23
+
+### Changed
+
+- Require the stable `@studiometa/js-toolkit` 4.0.0 (`^4.0.0`, previously `^4.0.0-alpha.1`) for the playground's own interface. Scripts in the preview are not affected: they use the version that the project declares in `dependencies` or `importMap`, v3 included ([#101])
+
+### Fixed
+
+- Emit the subpath entries of self-hosted dependencies as `<subpath>.entry.js` / `<subpath>.entry.d.ts`, so ad blocker filter lists no longer block a file because of its name (e.g. `TrackEvent.js` and EasyPrivacy's `/trackEvent.js` rule), which broke every script importing the barrel. The import map and `_headers` follow; only hard-coded `/static/deps/<specifier>/<subpath>.js` URLs need an update ([#100])
+
+[#100]: https://github.com/studiometa/playground/pull/100
+[#101]: https://github.com/studiometa/playground/pull/101
+
 ## 0.4.5 - 2026-11-23
 
 ### Dependencies
