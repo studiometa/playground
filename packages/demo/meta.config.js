@@ -14,10 +14,10 @@ export default defineWebpackConfig({
       syncColorScheme: true,
       dependencies: [
         {
-          // Pinned: js-toolkit v4 is published on the `next` dist-tag, so an
-          // unversioned esm.sh URL would still serve v3.
+          // Pinned, so the version esm.sh serves is the one whose `exports` the
+          // `subpaths` option reads from `node_modules`.
           specifier: '@studiometa/js-toolkit',
-          version: '4.0.0-alpha.1',
+          version: '4.0.0',
           esmSh: { bundle: false },
           subpaths: true,
         },
