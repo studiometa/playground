@@ -214,6 +214,8 @@ app.use('/static/deps', (req, res, next) => {
 
 </details>
 
+These examples only cover the `index.js` files. When a dependency exposes several subpaths (`subpaths` or `entries`), each subpath other than `.` is emitted as `<subpath>.entry.js` and `<subpath>.entry.d.ts`. The suffix prevents ad blockers from blocking a file because of its name, for example `TrackEvent.js`. Use the import map specifiers instead of these URLs: the URLs are an implementation detail.
+
 For local development, the demo includes a preview server (`preview.js`) that parses the `_headers` file and applies the headers automatically.
 
 ### Combining with `importMap`

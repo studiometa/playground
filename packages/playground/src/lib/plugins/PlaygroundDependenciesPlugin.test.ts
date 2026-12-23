@@ -1,8 +1,11 @@
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
+import glob from 'fast-glob';
+import webpack from 'webpack';
 import { describe, it, expect } from 'vitest';
 import { PlaygroundDependenciesPlugin } from './PlaygroundDependenciesPlugin.js';
+import { resolveDependencies } from '../utils/resolve-dependencies.js';
 import type { ResolvedDependency } from '../utils/resolve-dependencies.js';
 
 describe('PlaygroundDependenciesPlugin', () => {
@@ -654,6 +657,109 @@ describe('PlaygroundDependenciesPlugin', () => {
         // every consumer resolves the one-and-only module instance.
         expect(emitted.get(indexPath)).toContain(`./${sharedChunkName}`);
         expect(emitted.get(manifestPath)).toContain(`./${sharedChunkName}`);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }, 60_000);
+  });
+
+  describe('emitted files (real webpack + tsdown build)', () => {
+    it('points the import map, _headers and relative imports at emitted files', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'playground-emitted-'));
+      try {
+        mkdirSync(join(dir, 'lib'));
+        const files = {
+          'package.json': JSON.stringify({
+            name: 'demo',
+            exports: {
+              '.': './index.ts',
+              './TrackEvent': './TrackEvent.ts',
+              './TrackEvent.js': './TrackEvent.ts',
+              './shopify/track': './shopify-track.ts',
+            },
+          }),
+          'index.ts': "export * from './TrackEvent.js';\nexport * from './shopify-track.js';\n",
+          'TrackEvent.ts': 'export class TrackEvent {\n  name = "event";\n}\n',
+          'shopify-track.ts':
+            "import { TrackEvent } from './TrackEvent.js';\nexport class Track extends TrackEvent {}\n",
+        };
+        for (const [name, content] of Object.entries(files)) {
+          writeFileSync(join(dir, 'lib', name), content);
+        }
+        writeFileSync(join(dir, 'single.ts'), 'export const single = 1;\n');
+        writeFileSync(join(dir, 'app.js'), '');
+
+        const { importMap, selfHosted } = await resolveDependencies(
+          [
+            { specifier: 'demo', source: './lib/**/*.ts', subpaths: true },
+            { specifier: 'single', source: './single.ts' },
+          ],
+          join(dir, 'package.json'),
+        );
+        const out = join(dir, 'dist');
+
+        await new Promise<void>((done, fail) => {
+          webpack(
+            {
+              mode: 'development',
+              context: dir,
+              entry: './app.js',
+              output: { path: out, publicPath: '/play/' },
+              plugins: [
+                new PlaygroundDependenciesPlugin(
+                  selfHosted,
+                  dir,
+                  undefined,
+                  Object.keys(importMap),
+                  importMap,
+                ),
+              ],
+            },
+            (error, stats) => {
+              if (error || stats?.hasErrors()) fail(error ?? new Error(stats?.toString()));
+              else done();
+            },
+          );
+        });
+
+        const isEmitted = (url: string) =>
+          url.startsWith('/play/') && existsSync(join(out, url.slice('/play/'.length)));
+
+        // Every specifier, `.js` alias included, resolves to an emitted file.
+        expect(Object.keys(importMap).sort()).toEqual([
+          'demo',
+          'demo/TrackEvent',
+          'demo/TrackEvent.js',
+          'demo/shopify/track',
+          'single',
+        ]);
+        expect(importMap['demo/TrackEvent.js']).toBe(importMap['demo/TrackEvent']);
+        expect(Object.values(importMap).filter((url) => !isEmitted(url))).toEqual([]);
+
+        // So does every script and declaration listed in `_headers`.
+        const headers = readFileSync(join(out, '_headers'), 'utf-8');
+        const headerUrls = headers.match(/\/play\/\S+/g) ?? [];
+        expect(headerUrls).toHaveLength(8);
+        expect(headerUrls.filter((url) => !isEmitted(url))).toEqual([]);
+        for (const url of Object.values(importMap)) {
+          expect(headers).toContain(`${url}\n  x-typescript-types: `);
+        }
+
+        // Relative imports between entries, chunks and declarations resolve.
+        const emitted = glob.globSync('static/deps/**/*.{js,ts}', { cwd: out });
+        const relativeImports = emitted.flatMap((path) =>
+          [...readFileSync(join(out, path), 'utf-8').matchAll(/from\s*["'](\.[^"']+)["']/g)].map(
+            ([, specifier]) => posix.join(posix.dirname(path), specifier),
+          ),
+        );
+        expect(relativeImports).toContain('static/deps/demo/shopify/track.entry.js');
+        expect(relativeImports).toContain('static/deps/demo/shopify/track.entry.d.ts');
+        expect(relativeImports.filter((path) => !emitted.includes(path))).toEqual([]);
+
+        // EasyPrivacy blocks these generic, case-insensitive URL patterns.
+        expect(
+          emitted.filter((path) => /\/trackevent\.js|\/shopify\/track\.js/i.test(path)),
+        ).toEqual([]);
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }

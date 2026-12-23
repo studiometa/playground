@@ -558,7 +558,7 @@ describe('resolveDependencies', () => {
       // The barrel keeps the historical index.js filename.
       expect(result.importMap).toEqual({
         '@studiometa/ui': '/static/deps/@studiometa/ui/index.js',
-        '@studiometa/ui/manifest': '/static/deps/@studiometa/ui/manifest.js',
+        '@studiometa/ui/manifest': '/static/deps/@studiometa/ui/manifest.entry.js',
       });
 
       // One self-hosted entry → one shared tsdown build.
@@ -581,9 +581,9 @@ describe('resolveDependencies', () => {
         {
           subpath: './manifest',
           specifier: '@studiometa/ui/manifest',
-          name: 'manifest',
+          name: 'manifest.entry',
           source: '../ui/manifest.ts',
-          importMapValue: '/static/deps/@studiometa/ui/manifest.js',
+          importMapValue: '/static/deps/@studiometa/ui/manifest.entry.js',
         },
       ]);
     });
@@ -602,8 +602,9 @@ describe('resolveDependencies', () => {
 
       expect(result.importMap).toEqual({
         '@studiometa/ui-autoload': '/static/deps/@studiometa/ui-autoload/index.js',
-        '@studiometa/ui-autoload/ui': '/static/deps/@studiometa/ui-autoload/ui.js',
-        '@studiometa/ui-autoload/ui-mapbox': '/static/deps/@studiometa/ui-autoload/ui-mapbox.js',
+        '@studiometa/ui-autoload/ui': '/static/deps/@studiometa/ui-autoload/ui.entry.js',
+        '@studiometa/ui-autoload/ui-mapbox':
+          '/static/deps/@studiometa/ui-autoload/ui-mapbox.entry.js',
       });
       expect(result.selfHosted).toHaveLength(1);
       expect(result.selfHosted[0].entries).toHaveLength(3);
@@ -674,7 +675,7 @@ describe('resolveDependencies', () => {
         expect(result.selfHosted).toHaveLength(1);
         const dep = result.selfHosted[0];
 
-        // `.` → index entry, `./Foo` → Foo entry; `./Foo.js` is NOT a separate entry.
+        // `.` → index entry, `./Foo` → Foo.entry entry; `./Foo.js` is NOT a separate entry.
         expect(dep.entries).toEqual([
           {
             subpath: '.',
@@ -686,15 +687,15 @@ describe('resolveDependencies', () => {
           {
             subpath: './Foo',
             specifier: 'demo/Foo',
-            name: 'Foo',
+            name: 'Foo.entry',
             source: join(fixtureDir, 'Foo.ts'),
-            importMapValue: '/static/deps/demo/Foo.js',
+            importMapValue: '/static/deps/demo/Foo.entry.js',
           },
         ]);
 
         // `demo/Foo` and `demo/Foo.js` both resolve to the same built file.
-        expect(result.importMap['demo/Foo']).toBe('/static/deps/demo/Foo.js');
-        expect(result.importMap['demo/Foo.js']).toBe('/static/deps/demo/Foo.js');
+        expect(result.importMap['demo/Foo']).toBe('/static/deps/demo/Foo.entry.js');
+        expect(result.importMap['demo/Foo.js']).toBe('/static/deps/demo/Foo.entry.js');
         expect(result.importMap['demo/Foo']).toBe(result.importMap['demo/Foo.js']);
 
         expect(dep.aliasSpecifiers).toContain('demo/Foo.js');
